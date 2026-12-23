@@ -42,7 +42,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <AccountProvider>
-            <BrowserRouter>
+            <BrowserRouter basename="/mgid">
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />

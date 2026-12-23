@@ -53,7 +53,14 @@ apiClient.interceptors.response.use(
       const { status, data } = error.response;
       if (status === 401) {
         clearStoredToken();
-        if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {
+        const pathname = window.location.pathname;
+        const isAuthPage =
+          pathname === '/login' ||
+          pathname === '/register' ||
+          pathname.endsWith('/login') ||
+          pathname.endsWith('/register');
+
+        if (!isAuthPage) {
           window.dispatchEvent(new CustomEvent('auth:unauthorized'));
         }
       }
