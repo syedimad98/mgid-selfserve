@@ -1,17 +1,10 @@
+
 name: MGID SelfServe CI/CD
 
 on:
   push:
     branches:
       - main
-
-  workflow_dispatch:
-    inputs:
-      deploy:
-        description: "Deploy MGID to production EC2"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -22,7 +15,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Test and Build MGID
+    name: Test, Build and Deploy MGID
     runs-on: ubuntu-latest
 
     steps:
@@ -38,6 +31,10 @@ jobs:
             mgid-backend/package-lock.json
             mgid-frontend/package-lock.json
 
+      # ==========================================
+      # BACKEND TESTS
+      # ==========================================
+
       - name: Install backend dependencies
         working-directory: mgid-backend
         run: npm ci
@@ -45,6 +42,10 @@ jobs:
       - name: Run backend tests
         working-directory: mgid-backend
         run: npm test
+
+      # ==========================================
+      # FRONTEND BUILD
+      # ==========================================
 
       - name: Install frontend dependencies
         working-directory: mgid-frontend
@@ -56,8 +57,11 @@ jobs:
           VITE_API_BASE_URL: /mgid-api/api
         run: npm run build
 
+      # ==========================================
+      # SSH CONFIGURATION
+      # ==========================================
+
       - name: Configure SSH
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
@@ -73,8 +77,11 @@ jobs:
           chmod 600 ~/.ssh/mgid_deploy_key
           chmod 600 ~/.ssh/known_hosts
 
+      # ==========================================
+      # PREPARE EC2
+      # ==========================================
+
       - name: Prepare EC2 deployment directories
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
@@ -89,8 +96,11 @@ jobs:
             "$EC2_USER@$EC2_HOST" \
             "mkdir -p /home/ubuntu/adbliss-mgid/backend /home/ubuntu/adbliss-mgid/frontend/dist"
 
+      # ==========================================
+      # DEPLOY BACKEND
+      # ==========================================
+
       - name: Deploy backend source
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
@@ -107,7 +117,6 @@ jobs:
             "$EC2_USER@$EC2_HOST:/home/ubuntu/adbliss-mgid/backend/"
 
       - name: Install production dependencies and restart MGID backend
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
@@ -158,8 +167,11 @@ jobs:
           echo "MGID backend deployment and health check completed successfully."
           REMOTE
 
+      # ==========================================
+      # DEPLOY FRONTEND
+      # ==========================================
+
       - name: Deploy frontend
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
@@ -171,8 +183,11 @@ jobs:
             mgid-frontend/dist/ \
             "$EC2_USER@$EC2_HOST:/home/ubuntu/adbliss-mgid/frontend/dist/"
 
+      # ==========================================
+      # VERIFY PRODUCTION
+      # ==========================================
+
       - name: Verify public MGID endpoints
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         run: |
           set -euo pipefail
 
@@ -189,8 +204,11 @@ jobs:
             --write-out "Frontend HTTP status: %{http_code}\n" \
             https://adbliss360.com/mgid/
 
+      # ==========================================
+      # DEPLOYMENT SUMMARY
+      # ==========================================
+
       - name: Deployment summary
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
         run: |
           echo "MGID deployment completed successfully."
           echo "Frontend: https://adbliss360.com/mgid/"
